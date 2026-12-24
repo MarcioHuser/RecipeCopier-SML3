@@ -126,12 +126,41 @@ void ARecipeCopierEquipment::BeginPlay()
 {
 	Super::BeginPlay();
 
-	widgetFactoryInfo->SetWorldScale3D(FVector::ZeroVector);
-	widgetSmartSplitterInfo->SetWorldScale3D(FVector::ZeroVector);
-	widgetTrainInfo->SetWorldScale3D(FVector::ZeroVector);
-	widgetSignInfo->SetWorldScale3D(FVector::ZeroVector);
-	widgetLightsControlPanelInfo->SetWorldScale3D(FVector::ZeroVector);
-	widgetValveInfo->SetWorldScale3D(FVector::ZeroVector);
+	UWidgetComponent* displayWidgets[] = {
+		widgetFactoryInfo,
+		widgetSmartSplitterInfo,
+		widgetTrainInfo,
+		widgetSignInfo,
+		widgetLightsControlPanelInfo,
+		widgetValveInfo
+	};
+
+	// The handheld screen uses the widgets' render targets as textures.
+	for (auto* widget : displayWidgets)
+	{
+		if (widget)
+		{
+			widget->SetWorldScale3D(FVector::ZeroVector);
+			widget->SetTickWhenOffscreen(true);
+			widget->SetManuallyRedraw(true);
+			widget->RequestRenderUpdate();
+		}
+	}
+}
+
+void ARecipeCopierEquipment::SetDisplayWidget(UWidgetComponent* widgetComponent)
+{
+	currentWidgetInfo = widgetComponent;
+	SetTextureWidget(widgetComponent);
+	RefreshDisplay();
+}
+
+void ARecipeCopierEquipment::RefreshDisplay()
+{
+	if (currentWidgetInfo)
+	{
+		currentWidgetInfo->RequestRenderUpdate();
+	}
 }
 
 void ARecipeCopierEquipment::HandleDefaultEquipmentActionEvent(EDefaultEquipmentAction action, EDefaultEquipmentActionEvent actionEvent)
@@ -221,7 +250,7 @@ void ARecipeCopierEquipment::HandleAimSmartSplitter(class AFGCharacterPlayer* ch
 
 		SetWidgetSmartSplitterInfo(aimedSplitterRules, selectedSplitterRules);
 
-		SetTextureWidget(currentWidgetInfo = widgetSmartSplitterInfo);
+		SetDisplayWidget(widgetSmartSplitterInfo);
 	}
 }
 
@@ -233,7 +262,12 @@ void ARecipeCopierEquipment::HandleAimFactory(AFGPlayerController* playerControl
 	{
 		ShowOutline(character, factory);
 
-		if (targetFactory != factory)
+		const auto currentRecipe = manufacturer ? manufacturer->GetCurrentRecipe() : nullptr;
+		const float currentOverclock = factory->GetPendingPotential();
+		const float currentProductionBoost = factory->GetPendingProductionBoost();
+
+		if (targetFactory != factory || aimedRecipe != currentRecipe ||
+			aimedOverclock != currentOverclock || aimedProductionBoost != currentProductionBoost)
 		{
 			RC_LOG_Display_Condition(*GetPathNameSafe(factory), TEXT(": RecipeCopier: Set new target factory target"));
 
@@ -246,9 +280,9 @@ void ARecipeCopierEquipment::HandleAimFactory(AFGPlayerController* playerControl
 				factory
 				);
 
-			aimedRecipe = manufacturer ? manufacturer->GetCurrentRecipe() : nullptr;
-			aimedOverclock = factory->GetPendingPotential();
-			aimedProductionBoost = factory->GetPendingProductionBoost();
+			aimedRecipe = currentRecipe;
+			aimedOverclock = currentOverclock;
+			aimedProductionBoost = currentProductionBoost;
 
 			// Check noop
 			if ((selectedRecipe == nullptr && selectedOverclock <= 0 && selectedProductionBoost <= 1) || // No recipe and no overclocking
@@ -294,7 +328,7 @@ void ARecipeCopierEquipment::HandleAimFactory(AFGPlayerController* playerControl
 				selectedProductionBoost
 				);
 
-			SetTextureWidget(currentWidgetInfo = widgetFactoryInfo);
+			SetDisplayWidget(widgetFactoryInfo);
 		}
 	}
 	else if (pointLight)
@@ -425,7 +459,7 @@ void ARecipeCopierEquipment::HandleAimSign(class AFGCharacterPlayer* character, 
 			signCopyMode
 			);
 
-		SetTextureWidget(currentWidgetInfo = widgetSignInfo);
+		SetDisplayWidget(widgetSignInfo);
 	}
 }
 
@@ -481,7 +515,7 @@ void ARecipeCopierEquipment::HandleAimTrain(class AFGCharacterPlayer* character,
 			selectedTrainStops
 			);
 
-		SetTextureWidget(currentWidgetInfo = widgetTrainInfo);
+		SetDisplayWidget(widgetTrainInfo);
 	}
 }
 
@@ -531,7 +565,7 @@ void ARecipeCopierEquipment::HandleAimLightsControlPanel(class AFGCharacterPlaye
 			selectedIsLightEnabled
 			);
 
-		SetTextureWidget(currentWidgetInfo = widgetLightsControlPanelInfo);
+		SetDisplayWidget(widgetLightsControlPanelInfo);
 	}
 }
 
@@ -575,7 +609,7 @@ void ARecipeCopierEquipment::HandleAimValve(class AFGCharacterPlayer* character,
 			selectedUserFlowLimit
 			);
 
-		SetTextureWidget(currentWidgetInfo = widgetValveInfo);
+		SetDisplayWidget(widgetValveInfo);
 	}
 }
 
@@ -697,7 +731,10 @@ void ARecipeCopierEquipment::CopyTarget()
 	else
 	{
 		ClearTargets();
+		return;
 	}
+
+	RefreshDisplay();
 }
 
 void ARecipeCopierEquipment::CopyFactory()
@@ -809,6 +846,9 @@ void ARecipeCopierEquipment::CopyValve()
 
 void ARecipeCopierEquipment::ClearTargets_Implementation()
 {
+	const bool hadTarget = targetFactory || targetSmartSplitter || targetWidgetSign ||
+		targetTrain || targetLightsControlPanel || targetValve;
+
 	SetTargets(
 		nullptr,
 		nullptr,
@@ -874,6 +914,11 @@ void ARecipeCopierEquipment::ClearTargets_Implementation()
 		aimedUserFlowLimit = 0,
 		selectedUserFlowLimit
 		);
+
+	if (hadTarget)
+	{
+		RefreshDisplay();
+	}
 
 	if (pointLight)
 	{
@@ -1005,6 +1050,7 @@ void ARecipeCopierEquipment::CycleCopyMode()
 			selectedProductionBoost
 			);
 
+		RefreshDisplay();
 		PlayObjectScannerCycleRightAnim();
 	}
 	else if (currentWidgetInfo == widgetSignInfo)
@@ -1068,6 +1114,7 @@ void ARecipeCopierEquipment::CycleCopyMode()
 			signCopyMode
 			);
 
+		RefreshDisplay();
 		PlayObjectScannerCycleRightAnim();
 	}
 }

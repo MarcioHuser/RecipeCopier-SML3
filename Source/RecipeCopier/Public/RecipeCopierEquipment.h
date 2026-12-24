@@ -162,6 +162,10 @@ public:
 		return /*getTimeStamp() + TEXT(" ") +*/ _TAG_NAME;
 	}
 
+private:
+	void SetDisplayWidget(UWidgetComponent* widgetComponent);
+	void RefreshDisplay();
+
 protected:
 	UPROPERTY(BlueprintReadWrite)
 	class AFGBuildableFactory* targetFactory = nullptr;
