@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
 	"Version": 2,
-	"VersionName": "2.6.14",
-	"SemVersion": "2.6.14",
+	"VersionName": "2.6.15",
+	"SemVersion": "2.6.15",
 	"GameVersion": ">=520140",
 	"FriendlyName": "Settings Copier",
 	"Description": "Copy various settings from a building into another by pointing and clicking!",
